@@ -32,35 +32,6 @@ def raise_on_error(r: Optional[Response], verb="???", **kwargs):
 
     if r.status_code >= 400:
         error = ""
-        if r.status_code == 403 and "x-authentication-denied-reason" in r.headers:
-            error = r.headers["x-authentication-denied-reason"]
-        elif r.text:
-            try:
-                response = json.loads(r.text)
-                if "message" in response:
-                    # Jira 5.1 errors
-                    error = response["message"]
-                elif "errorMessages" in response and len(response["errorMessages"]) > 0:
-                    # Jira 5.0.x error messages sometimes come wrapped in this array
-                    # Sometimes this is present but empty
-                    errorMessages = response["errorMessages"]
-                    if isinstance(errorMessages, (list, tuple)):
-                        error = errorMessages[0]
-                    else:
-                        error = errorMessages
-                # Catching only 'errors' that are dict. See https://github.com/pycontribs/jira/issues/350
-                elif (
-                    "errors" in response
-                    and len(response["errors"]) > 0
-                    and isinstance(response["errors"], dict)
-                ):
-                    # Jira 6.x error messages are found in this array.
-                    error_list = response["errors"].values()
-                    error = ", ".join(error_list)
-                else:
-                    error = r.text
-            except ValueError:
-                error = r.text
         raise JIRAError(
             error,
             status_code=r.status_code,
@@ -68,11 +39,6 @@ def raise_on_error(r: Optional[Response], verb="???", **kwargs):
             request=request,
             response=r,
             **kwargs,
-        )
-    # for debugging weird errors on CI
-    if r.status_code not in [200, 201, 202, 204]:
-        raise JIRAError(
-            status_code=r.status_code, request=request, response=r, **kwargs
         )
     # testing for the bug exposed on
     # https://answers.atlassian.com/questions/11457054/answers/11975162
